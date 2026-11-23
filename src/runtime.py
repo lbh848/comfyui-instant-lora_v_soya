@@ -290,6 +290,29 @@ def ensure_dir(path: Path) -> Path:
     return path
 
 
+def compile_cache_root() -> Path:
+    root = plugin_root()
+    # Keep TorchInductor, Triton, and converted MOSS caches at a short path
+    # inside the project's data/ directory to stay under Windows' 260-char MAX_PATH.
+    if (
+        len(root.parents) >= 3
+        and root.parent.name.lower() == "custom_nodes"
+        and root.parents[1].name.lower() == "comfy"
+        and root.parents[2].name.lower() == "data"
+    ):
+        return root.parents[2] / "cache"
+    return root / "runtime" / "c"
+
+
+def compile_cache_env(cache_id: str) -> dict[str, str]:
+    cache_root = compile_cache_root()
+    return {
+        "TORCHINDUCTOR_CACHE_DIR": str(ensure_dir(cache_root / f"{cache_id}c")),
+        "TRITON_CACHE_DIR": str(ensure_dir(cache_root / f"{cache_id}t")),
+        "TORCHINDUCTOR_UNIQUE_KERNEL_NAMES": "0",
+    }
+
+
 @dataclass(frozen=True)
 class RuntimePaths:
     root: Path

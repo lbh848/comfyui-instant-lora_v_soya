@@ -13,15 +13,24 @@ from filelock import FileLock
 import torch
 from safetensors.torch import save_file
 
-from .runtime import IMAGE_EXTENSIONS, ensure_dir, plugin_root, run_command, write_json
+from .runtime import IMAGE_EXTENSIONS, compile_cache_env, compile_cache_root, ensure_dir, plugin_root, run_command, write_json
 
 
-def cached_checkpoint(source: Path, models: Path, variant: str, engine: Path, log_path: Path, env: dict) -> Path:
+def cached_checkpoint(source: Path, models: Path, variant: str, engine: Path, log_path: Path, env: dict,
+                      legacy_models: Path | None = None) -> Path:
     with source.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     destination = models / digest
     with FileLock(str(models / (digest + ".lock"))):
         if not destination.is_dir():
+            legacy_destination = legacy_models / digest if legacy_models is not None else None
+            if legacy_destination is not None and legacy_destination.is_dir():
+                try:
+                    legacy_destination.rename(destination)
+                    print(f"[MOSS V2] Moved converted checkpoint {digest[:16]} to short cache path", flush=True)
+                    return destination
+                except OSError as exc:
+                    print(f"[MOSS V2] Could not move legacy converted checkpoint {digest[:16]}: {exc}", flush=True)
             # Only the conversion subprocess needs exclusive VRAM. Cached inputs
             # can use Comfy's usual memory management until the trainer starts.
             comfy.model_management.unload_all_models()
@@ -79,8 +88,7 @@ def prepare_training(checkpoint, clip, vae, builtins, run_dir, options, settings
     engine = root / "runtime/anima_lora"
     env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(engine), str(root / "runtime/anime_tools"))),
            "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1",
-           "TORCHINDUCTOR_CACHE_DIR": str(ensure_dir(root / "runtime/moss_v2/compile")),
-           "TRITON_CACHE_DIR": str(ensure_dir(root / "runtime/moss_v2/triton"))}
+           **compile_cache_env("m2")}
     device = comfy.model_management.get_torch_device()
     if device.type != "cuda":
         raise ValueError("MOSS INT8 V2 requires a CUDA device.")
@@ -89,8 +97,9 @@ def prepare_training(checkpoint, clip, vae, builtins, run_dir, options, settings
     device_index = device.index if device.index is not None else torch.cuda.current_device()
     env["CUDA_VISIBLE_DEVICES"] = visible.split(",")[device_index].strip() if visible else str(device_index)
     variant = "base" if Path(checkpoint).name.casefold() == "moss_image_base_int8_convrot.safetensors" else "sft"
-    model_dir = cached_checkpoint(Path(checkpoint), ensure_dir(root / "runtime/moss_v2/models"),
-                                  variant, engine, log_path, env)
+    model_dir = cached_checkpoint(Path(checkpoint), ensure_dir(compile_cache_root() / "m2m"),
+                                  variant, engine, log_path, env,
+                                  legacy_models=root / "runtime/moss_v2/models")
     cache = ensure_dir(run_dir / "embeddings")
     dataset = cache_dataset(Path(builtins["TRAIN_DIR"]), cache, clip, vae,
                             int(options.resolution_override or 1024), engine)

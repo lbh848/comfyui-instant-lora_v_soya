@@ -9,7 +9,7 @@ import shutil
 import torch
 import torchvision
 
-from .runtime import ensure_dir, ensure_uv, get_runtime_paths, resolve_runtime_python, run_command, venv_python
+from .runtime import compile_cache_env, ensure_dir, ensure_uv, get_runtime_paths, resolve_runtime_python, run_command, venv_python
 
 
 SD_SCRIPTS_COMMIT = "cb70b96858477e716a2096292ab8aab433277f38"
@@ -54,10 +54,8 @@ def prepare_training(profile, slots, builtins, run_dir, options, log_path, write
         raise RuntimeError("MOSS INT8 학습에는 CUDA PyTorch 환경이 필요합니다.")
     cuda_index = "https://download.pytorch.org/whl/cu" + torch.version.cuda.replace(".", "")
     runtime_identity = SD_SCRIPTS_COMMIT + ":" + torch.__version__ + ":" + hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-    env = {**os.environ, "PYTHONPATH": str(engine), "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
-    # Keep compilation artifacts across runs, separate from the ANIMA backend.
-    env["TORCHINDUCTOR_CACHE_DIR"] = str(ensure_dir(root / "compile_cache"))
-    env["TRITON_CACHE_DIR"] = str(ensure_dir(root / "triton_cache"))
+    env = {**os.environ, "PYTHONPATH": str(engine), "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1",
+           **compile_cache_env("m1")}
     marker = root / "venv" / ".moss_ready"
     if not marker.is_file() or marker.read_text(encoding="utf-8") != runtime_identity:
         run_command([uv, "pip", "install", "--python", str(python), "--index-url", cuda_index,

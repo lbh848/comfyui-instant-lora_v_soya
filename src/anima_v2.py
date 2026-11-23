@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from .runtime import IMAGE_EXTENSIONS, ensure_dir, plugin_root, run_command
+from .runtime import IMAGE_EXTENSIONS, compile_cache_env, ensure_dir, plugin_root, run_command
 
 
 def prepare_training(profile, slots, builtins, run_dir, options, v2_options, log_path):
@@ -126,8 +126,7 @@ def prepare_training(profile, slots, builtins, run_dir, options, v2_options, log
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
-    env["TORCHINDUCTOR_CACHE_DIR"] = str(ensure_dir(plugin_root() / "runtime" / "anima_compile_cache"))
-    env["TRITON_CACHE_DIR"] = str(ensure_dir(plugin_root() / "runtime" / "anima_triton_cache"))
+    env.update(compile_cache_env("a"))
     # Do not inherit sd-scripts' library package into this separate process.
     env["PYTHONPATH"] = os.pathsep.join((str(engine), str(plugin_root() / "runtime" / "anime_tools")))
     resolution = options.resolution_override.strip() or defaults.get("resolution", "1024,1024")

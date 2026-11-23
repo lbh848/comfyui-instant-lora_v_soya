@@ -135,8 +135,9 @@ The frozen base uses INT8 for both forward and backward
 quantizes gradients, so it is not numerically identical to BF16 backward.
 Per-block Inductor compilation is enabled; the first step for a new bucket
 can take longer to compile. Static bucket shapes avoid requiring the Visual
-Studio C++ compiler for dynamic shapes on Windows. Compilation caches persist
-under `runtime/moss/compile_cache` and `runtime/moss/triton_cache`.
+Studio C++ compiler for dynamic shapes on Windows. Compilation caches persist under `data/cache/m1c` and `data/cache/m1t` in the Comfy
+Workshop layout (or `runtime/c/m1c` and `runtime/c/m1t` standalone) with
+`TORCHINDUCTOR_UNIQUE_KERNEL_NAMES=0` to stay within Windows' path limit.
 Memory use and speed depend on the input captions, buckets and GPU.
 
 This profile uses sd-scripts' kernels and gradient checkpointing. It does not
