@@ -13,7 +13,7 @@ from filelock import FileLock
 import torch
 from safetensors.torch import save_file
 
-from .runtime import IMAGE_EXTENSIONS, compile_cache_env, compile_cache_root, ensure_dir, plugin_root, run_command, write_json
+from .runtime import IMAGE_EXTENSIONS, compile_cache_env, compile_cache_root, ensure_dir, plugin_root, run_command, unload_comfy_models, write_json
 
 
 def cached_checkpoint(source: Path, models: Path, variant: str, engine: Path, log_path: Path, env: dict,
@@ -33,8 +33,7 @@ def cached_checkpoint(source: Path, models: Path, variant: str, engine: Path, lo
                     print(f"[MOSS V2] Could not move legacy converted checkpoint {digest[:16]}: {exc}", flush=True)
             # Only the conversion subprocess needs exclusive VRAM. Cached inputs
             # can use Comfy's usual memory management until the trainer starts.
-            comfy.model_management.unload_all_models()
-            comfy.model_management.soft_empty_cache()
+            unload_comfy_models()
             with tempfile.TemporaryDirectory(dir=models) as stage:
                 candidate = Path(stage) / "model"
                 run_command([sys.executable, str(Path(__file__).with_name("moss_v2_checkpoint.py")),
@@ -119,6 +118,7 @@ def prepare_training(checkpoint, clip, vae, builtins, run_dir, options, settings
         "grad_accum": 1, "down_init": "kaiming", "max_grad_norm": 1.0, "caption_dropout": 0.0,
         "warmup_ratio": settings.get("warmup_ratio", 0.05), "ema_window": settings.get("ema_window", 0.1),
         "stream": settings.get("stream", "fp32"), "lora_dtype": "bf16", "repa_weight": 0.0,
+        "activation_memory_budget": 0.1, "blocks_to_swap": 0,
         "seed": options.seed_override if options.seed_override >= 0 else 42,
     }
     config_path = run_dir / "train.toml"

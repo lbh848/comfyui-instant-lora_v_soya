@@ -35,6 +35,7 @@ from .runtime import (
     read_caption_files,
     resolve_sd_scripts_file,
     run_command,
+    unload_comfy_models,
     venv_python,
     write_json,
 )
@@ -858,8 +859,7 @@ def _execute_reference_lora(
         )
     elif anima_v2:
         from .anima_v2 import prepare_training
-        comfy.model_management.unload_all_models()
-        comfy.model_management.soft_empty_cache()
+        unload_comfy_models()
         config_path, training_process = prepare_training(
             selected_profile, resolved_slots, builtins, run_dir,
             resolved_train, train_options or {}, run_log,
@@ -869,8 +869,7 @@ def _execute_reference_lora(
         target_steps = tomllib.loads(config_path.read_text(encoding="utf-8"))["max_train_steps"]
     elif moss:
         from .moss_runtime import prepare_training
-        comfy.model_management.unload_all_models()
-        comfy.model_management.soft_empty_cache()
+        unload_comfy_models()
         config_path, training_process = prepare_training(
             selected_profile, resolved_slots, builtins, run_dir, resolved_train,
             run_log, _write_resolved_config,
@@ -914,10 +913,7 @@ def _execute_reference_lora(
         config_path.write_text(config_text, encoding="utf-8")
         print(f"[md_soya] preview enabled, auto save_every_n_steps={auto_save_every}")
 
-    comfy.model_management.unload_all_models()
-    soft_empty_cache = getattr(comfy.model_management, "soft_empty_cache", None)
-    if callable(soft_empty_cache):
-        soft_empty_cache()
+    unload_comfy_models()
     print("[md_soya] calling _run_training...")
     trained_lora, loss_history = _run_training(selected_profile, run_dir, output_dir, config_path, log_path=run_log, total_steps=target_steps, training_process=training_process, moss_v2=moss_v2)
     print(f"[md_soya] training done, lora={trained_lora}, loss_history={len(loss_history)} entries")

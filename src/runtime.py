@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import logging
@@ -288,6 +289,16 @@ def runtime_imports_ready(python_path: Path) -> bool:
 def ensure_dir(path: Path) -> Path:
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def unload_comfy_models() -> None:
+    if comfy_model_management is None:
+        return
+    comfy_model_management.unload_all_models()
+    gc.collect()
+    soft_empty_cache = getattr(comfy_model_management, "soft_empty_cache", None)
+    if callable(soft_empty_cache):
+        soft_empty_cache()
 
 
 def compile_cache_root() -> Path:
