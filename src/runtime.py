@@ -294,7 +294,15 @@ def ensure_dir(path: Path) -> Path:
 def unload_comfy_models() -> None:
     if comfy_model_management is None:
         return
-    comfy_model_management.unload_all_models()
+    try:
+        import torch
+    except Exception:
+        torch = None
+    if torch is not None:
+        with torch.inference_mode(False), torch.no_grad():
+            comfy_model_management.unload_all_models()
+    else:
+        comfy_model_management.unload_all_models()
     gc.collect()
     soft_empty_cache = getattr(comfy_model_management, "soft_empty_cache", None)
     if callable(soft_empty_cache):
