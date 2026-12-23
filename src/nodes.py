@@ -854,6 +854,7 @@ def _execute_reference_lora(
     training_process = None
     if moss_v2:
         from .moss_v2 import prepare_training
+        unload_comfy_models()
         config_path, training_process, target_steps = prepare_training(
             checkpoint_path, clip, vae, builtins, run_dir, resolved_train, train_options or {}, run_log,
         )
@@ -1085,6 +1086,13 @@ def _execute_reference_lora(
         except Exception as exc:
             print(f"[md_soya] No-LoRA preview error: {exc}")
             traceback.print_exc()
+
+    # A failed release must not discard the finished training's previews and metadata.
+    try:
+        unload_comfy_models()
+    except Exception as exc:
+        print(f"[md_soya] Preview model unload error: {exc}")
+        traceback.print_exc()
 
     # 전체 완료
     _send_ws_progress("all_complete", message="All done!", lora_path=str(trained_lora))

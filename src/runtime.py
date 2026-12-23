@@ -33,6 +33,7 @@ if os.name == "nt":
 SETUP_VERSION = "12"
 SD_SCRIPTS_REPO = "https://github.com/kohya-ss/sd-scripts.git"
 SD_SCRIPTS_COMMIT = "1a3ec9ea745fe9883551dfca5c947ea3d6aa68c7"
+UNLOAD_WARNING_BYTES = 1024**3
 
 
 if os.name == "nt":
@@ -298,6 +299,8 @@ def unload_comfy_models() -> None:
         import torch
     except Exception:
         torch = None
+    device = comfy_model_management.get_torch_device()
+    free_before = comfy_model_management.get_free_memory(device)
     if torch is not None:
         with torch.inference_mode(False), torch.no_grad():
             comfy_model_management.unload_all_models()
@@ -307,6 +310,12 @@ def unload_comfy_models() -> None:
     soft_empty_cache = getattr(comfy_model_management, "soft_empty_cache", None)
     if callable(soft_empty_cache):
         soft_empty_cache()
+    free_after = comfy_model_management.get_free_memory(device)
+    logging.info("[md_soya] Unloaded ComfyUI models: free VRAM %.2f -> %.2f GiB", free_before / 1024**3, free_after / 1024**3)
+    if torch is not None and device.type == "cuda":
+        allocated = torch.cuda.memory_allocated(device)
+        if allocated > UNLOAD_WARNING_BYTES:
+            logging.warning("[md_soya] %.2f GiB of torch VRAM is still allocated after unloading ComfyUI models", allocated / 1024**3)
 
 
 def compile_cache_root() -> Path:
