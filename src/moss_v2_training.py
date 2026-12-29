@@ -103,6 +103,14 @@ def main():
     from library.moss.dit_int8 import base
     from library.moss.train import run_train
 
+    if request.algo == "lokr":
+        # LyCORIS probes its kernel backends (importlib find_spec) on the first
+        # kron_bypass call. Inside a compiled MOSS block that probe graph-breaks,
+        # and the resumed graph contradicts the trainer's strict mark_dynamic
+        # token axis. Probe once here so the traced calls only read the result.
+        from lycoris.kernels.dispatch import available_backends
+
+        available_backends()
     if request.int8 != "stream" or not request.int8_file or request.int8_file == "rtn":
         return run_train(request)
     # The upstream trainer has no conversion callback. Adapt this one step in
