@@ -3,6 +3,7 @@
 accelerate>=1.13.0; python_version >= '3.12'
 diffusers>=0.39.0; python_version >= '3.12'
 imagesize==2.0.1; python_version >= '3.12'
+lycoris-lora==4.0.0; python_version >= '3.12'
 prodigyopt==1.1.2; python_version >= '3.12'
 pytorch-optimizer==4.1.0; python_version >= '3.12'
 rich>=14.0.0; python_version >= '3.12'

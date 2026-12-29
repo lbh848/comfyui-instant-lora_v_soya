@@ -1432,6 +1432,8 @@ class MossTrainOptionsV2(TrainOptionsV1):
             "warmup_ratio": ("FLOAT", {"default": 0.05, "min": 0.0, "max": 1.0, "step": 0.01}),
             "ema_window": ("FLOAT", {"default": 0.1, "min": 0.0, "max": 1.0, "step": 0.01}),
             "stream": (["fp32", "bf16"], {"default": "fp32"}),
+            "algo": (["lora", "lokr"], {"default": "lora", "tooltip": "lokr trains with AdamW, including the default optimizer."}),
+            "factor": ("INT", {"default": -1, "min": -1, "tooltip": "lokr only: small Kronecker factor cap. -1 = near-square split."}),
         })
         return inputs
 

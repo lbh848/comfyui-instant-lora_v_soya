@@ -106,14 +106,17 @@ def prepare_training(checkpoint, clip, vae, builtins, run_dir, options, settings
     total = epochs * len(dataset) if epochs else options.steps_override
     if total < 1:
         raise ValueError("Select a positive epoch or step budget for MOSS V2.")
-    optimizer = options.optimizer_type if options.optimizer_type != "default" else "Muon"
+    algo = settings.get("algo", "lora")
+    optimizer = options.optimizer_type if options.optimizer_type != "default" else "AdamW" if algo == "lokr" else "Muon"
     if optimizer not in {"Muon", "AdamW"}:
         raise ValueError("MOSS V2 supports Muon and AdamW.")
+    if algo == "lokr" and optimizer == "Muon":
+        raise ValueError("MOSS V2 LoKr trains with AdamW, not Muon.")
     config = {
         "model": variant, "model_dir": str(model_dir), "int8": "stream", "int8_file": str(model_dir / "forward.safetensors"),
         "cache": str(cache), "output": str(Path(builtins["OUTPUT_DIR"]) / (builtins["OUTPUT_NAME"] + ".safetensors")),
         "epochs": epochs, "max_steps": 0 if epochs else total, "save_every_steps": options.save_every_n_steps,
-        "rank": options.network_dim_override or 32, "alpha": options.network_alpha_override or 128,
+        "algo": algo, "rank": options.network_dim_override or 32, "alpha": options.network_alpha_override or 128,
         "lr": options.learning_rate_override or 1e-4, "optimizer": optimizer.lower(),
         "grad_accum": 1, "down_init": "kaiming", "max_grad_norm": 1.0, "caption_dropout": 0.0,
         "warmup_ratio": settings.get("warmup_ratio", 0.05), "ema_window": settings.get("ema_window", 0.1),
@@ -121,6 +124,8 @@ def prepare_training(checkpoint, clip, vae, builtins, run_dir, options, settings
         "activation_memory_budget": 0.1, "blocks_to_swap": 0,
         "seed": options.seed_override if options.seed_override >= 0 else 42,
     }
+    if algo == "lokr":
+        config["factor"] = settings.get("factor", -1)
     config_path = run_dir / "train.toml"
     config_path.write_text("".join(f"{k} = {_format_toml_value(v)}\n" for k, v in config.items()), encoding="utf-8")
     trainer = Path(__file__).with_name("moss_v2_training.py")
